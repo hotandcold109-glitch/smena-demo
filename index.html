@@ -1,0 +1,43 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Смена: отчёты и заработок</title><meta name="description" content="Пример мини-приложения для магазина: отчёт за смену, расчёт заработка, рейтинг. Данные выдуманы.">
+<script src="https://telegram.org/js/telegram-web-app.js" async></script><script src="calc.js"></script>
+<style>
+:root{--bg:#f2f4f1;--card:#fff;--ink:#17231c;--mut:#5d6b62;--ac:#14663f;--acs:#dcefe3;--line:#dde3dd;--bad:#a3341f}
+@media(prefers-color-scheme:dark){:root{--bg:#111713;--card:#1b231e;--ink:#eaf1ec;--mut:#9dada3;--ac:#64c793;--acs:#21392c;--line:#2d3932;--bad:#ff9c87}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:auto;padding:16px 16px 96px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}.note{font-size:13px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.big{font-size:36px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.row:first-of-type{border:0}.row b,td{font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--acs);border-radius:9px;overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:var(--ac)}
+label{display:block;font-size:14px;margin:10px 0 4px}input,select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;min-height:46px}
+header select{width:auto;font-size:14px;padding:6px 10px;min-height:44px}button{font:inherit;cursor:pointer}.go{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:11px;background:var(--ac);color:var(--card);font-weight:600}
+.msg{margin-top:10px;font-size:14px}.err{color:var(--bad)}nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:160px;min-height:56px;background:none;border:0;color:var(--mut);font-size:14px}nav button[aria-current=page]{color:var(--ac);font-weight:700}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 4px;text-align:right;border-top:1px solid var(--line)}th{color:var(--mut);font-weight:500;border:0}td:first-child,th:first-child{text-align:left}.me{color:var(--ac);font-weight:700}
+</style></head><body><main><header><div><h1>Смена</h1><div class="note">Пример, данные выдуманы</div></div><select id="who" aria-label="Кто вошёл"></select></header><div id="v" aria-live="polite"></div></main><nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s),rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽',pad=n=>String(n).padStart(2,'0');
+const now=new Date(),today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`,month=today.slice(0,7);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const people=[{id:1,n:'Анна'},{id:2,n:'Борис'},{id:3,n:'Вера'}];
+function seed(){const R=[],d=now.getDate();for(const p of people)for(let i=1;i<d;i++)if((i+p.id)%3)R.push({id:p.id,date:`${month}-${pad(i)}`,revenue:14000+((i*37+p.id*53)%19)*900,checks:9+(i*7+p.id*5)%11});return{plan:300000,reports:R,month}}
+let S;try{S=JSON.parse(localStorage.smena);if(!S||S.month!==month)throw 0}catch{S=seed()}
+const save=()=>{try{localStorage.smena=JSON.stringify(S)}catch{}};let who='1',tab='day',flash='';
+$('#who').innerHTML=people.map(p=>`<option value="${p.id}">${p.n}, продавец</option>`).join('')+'<option value="boss">Руководитель</option>';
+$('#who').onchange=e=>{who=e.target.value;tab=who==='boss'?'team':'day';flash='';draw()};
+const P=id=>Calc.person(S.reports,id,month,S.plan);
+const views={
+ day(){return`<form class="card" id="f" novalidate><h2>Отчёт за смену</h2><label for="d">Дата</label><input id="d" type="date" value="${today}" max="${today}"><label for="r">Выручка, ₽</label><input id="r" inputmode="decimal" autocomplete="off"><label for="c">Чеков</label><input id="c" inputmode="numeric" autocomplete="off"><button class="go">Сохранить отчёт</button><div class="msg" id="m" role="status">${flash}</div></form><p class="note">Второй отчёт за ту же дату заменит первый.</p>`},
+ pay(){const p=P(+who);return`<div class="card"><h2>Заработано в этом месяце</h2><div class="big">${rub(p.pay)}</div><div class="row"><span>Смены: ${p.shifts} по ${rub(Calc.RULES.shift)}</span><b>${rub(p.base)}</b></div><div class="row"><span>${Calc.RULES.percent}% с выручки ${rub(p.revenue)}</span><b>${rub(p.share)}</b></div><div class="row"><span>Премия за план</span><b>${rub(p.bonus)}</b></div></div><div class="card"><h2>План ${rub(S.plan)}</h2><div class="bar"><i style="width:${Math.min(100,p.done)}%"></i></div><div class="note">${p.done>=100?'Выполнен':'Осталось '+rub(S.plan-p.revenue)}, сделано ${Math.floor(p.done)}%</div></div>`},
+ team(){const L=people.map(p=>({...p,...P(p.id)})).sort((a,b)=>b.revenue-a.revenue),b=who==='boss';return`<div class="card"><h2>${b?'Команда за месяц':'Рейтинг за месяц'}</h2>${b?`<div class="big">${rub(L.reduce((s,p)=>s+p.revenue,0))}</div>`:''}<table><thead><tr><th>Продавец</th><th>Выручка</th><th>${b?'К выплате':'План'}</th></tr></thead><tbody>${L.map((p,i)=>`<tr class="${p.id==who?'me':''}"><td>${i+1}. ${esc(p.n)}</td><td>${rub(p.revenue)}</td><td>${b?rub(p.pay):Math.floor(p.done)+'%'}</td></tr>`).join('')}</tbody></table></div>`},
+ plan(){return`<form class="card" id="pf" novalidate><h2>План на продавца</h2><label for="pl">Выручка за месяц, ₽</label><input id="pl" inputmode="numeric" value="${S.plan}"><button class="go">Сохранить план</button><div class="msg" id="m" role="status">${flash}</div></form><button class="go" id="reset" style="background:none;color:var(--ac);border:1px solid var(--line)">Вернуть исходные данные</button>`}};
+function draw(){const T=who==='boss'?[['team','Команда'],['plan','План']]:[['day','Отчёт'],['pay','Заработок'],['team','Рейтинг']];
+ $('#nav').innerHTML=T.map(([k,n])=>`<button data-t="${k}" ${k===tab?'aria-current="page"':''}>${n}</button>`).join('');$('#v').innerHTML=views[tab]();
+ const err=e=>{$('#m').className='msg err';$('#m').textContent=e.join('. ')};
+ if($('#f'))$('#f').onsubmit=e=>{e.preventDefault();const r={date:$('#d').value,revenue:$('#r').value,checks:$('#c').value},E=Calc.check({...r},today);if(r.revenue.trim()==='')E.unshift('Введите выручку');if(r.checks.trim()==='')E.unshift('Введите чеки');if(E.length)return err(E);
+  S.reports=Calc.upsert(S.reports,{id:+who,date:r.date,revenue:Calc.num(r.revenue),checks:Calc.num(r.checks)});S.month=month;save();flash='Отчёт сохранён';draw();flash=''};
+ if($('#pf')){$('#pf').onsubmit=e=>{e.preventDefault();const n=Calc.num($('#pl').value);if(!(n>0))return err(['Введите число больше 0']);S.plan=n;save();flash='План сохранён';draw();flash=''};$('#reset').onclick=()=>{S=seed();save();draw()}}}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;draw()}};draw();
+addEventListener('load',()=>{const w=globalThis.Telegram?.WebApp;if(w?.initData){w.ready();w.expand()}});
+</script></body></html>
