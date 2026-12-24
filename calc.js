@@ -1,7 +1,8 @@
 // Расчёт заработка: ставка за смену + процент с выручки + премия за выполненный план месяца.
 (function(g){
   const RULES={shift:2000,percent:4,planBonus:10000};
-  const num=v=>{const n=Number(String(v).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:NaN};
+  // «14.500» и «14,500» - это тысячи, а не 14 рублей: копеек из трёх цифр не бывает
+  const num=v=>{const n=Number(String(v).replace(/\s/g,'').replace(/(?<=\d)(руб\.?|р\.?|₽)$/i,'').replace(/^([1-9]\d{0,2})((?:[.,]\d{3})+)$/,(m,a,b)=>a+b.replace(/[.,]/g,'')).replace(',','.'));return Number.isFinite(n)?n:NaN};
   function check(r,today){
     const e=[];const rev=num(r.revenue),ch=num(r.checks);
     if(!r.date)e.push('Укажите дату');else if(r.date>today)e.push('Дата ещё не наступила');

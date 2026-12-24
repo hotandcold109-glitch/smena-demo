@@ -6,3 +6,5 @@ R=C.upsert(R,{id:1,date:m+'-02',revenue:1,checks:1});a.equal(C.person(R,1,m,0).r
 a.equal(C.num('12 500,50'),12500.5);const ok={date:m+'-01',revenue:'100',checks:'2'};
 a.deepEqual(C.check(ok,m+'-24'),[]);for(const b of[{date:m+'-25'},{revenue:'-1'},{revenue:'abc'},{checks:'1.5'},{checks:'0'},{date:''}])a.equal(C.check({...ok,...b},m+'-24').length,1,JSON.stringify(b));
 console.log('расчёт: все проверки прошли');
+for(const[x,y]of[['14.500',14500],['14,500',14500],['14500р',14500],['14 500 руб.',14500],['14500 ₽',14500],['1.234.567',1234567],['14,50',14.5],['14.5',14.5],['0',0]])a.equal(C.num(x),y,x);for(const x of['abc','р','14.500,50'])a.ok(Number.isNaN(C.num(x)),x);a.equal(C.num('0,125'),.125);
+console.log('ввод сумм: все проверки прошли');
